@@ -1,0 +1,38 @@
+syntax = "proto3";
+package frederick;
+// 字段类型 字段名称 = 字段编号;
+enum ExchangeType
+{
+    UNKNOWNTYPE1 = 0;
+    DIRECT = 1;
+    FANOUT = 2;
+    TOPIC = 3;
+};
+
+enum DeliveryMode
+{
+    UNKNOWNTYPE2 = 0;
+    UNDURABLE = 1;
+    DURABLE = 2;
+};
+
+message BasicProperties
+{
+    string id = 1;
+    DeliveryMode delivery_mode = 2;
+    string routing_key = 3;
+};
+
+message message
+{
+    message Payload
+    {
+        BasicProperties properties = 1;
+        string body = 2;
+        string valid = 3;
+    };
+
+    Payload payload = 1;
+    uint32 offset = 2;
+    uint32 length = 3;
+};

@@ -1,0 +1,136 @@
+syntax = "proto3";
+package frederick;
+
+import "msg.proto";
+
+//信道的打开与关闭
+message openChannelRequest
+{
+    string rid = 1;
+    string cid = 2;
+};
+
+message closeChannelRequest
+{
+    string rid = 1;
+    string cid = 2;
+};
+
+message declareExchangeRequest{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    ExchangeType exchange_type = 4;
+    bool durable = 5;
+    bool auto_delete = 6;
+    map<string, string> args = 7;
+};
+
+message deleteExchangeRequest{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+};
+
+message declareChannelRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    ExchangeType exchange_type = 4;
+    bool durable = 5;
+    bool auto_delete = 6;
+    map<string, string> args = 7;
+};
+
+message deleteChannelRequest
+{
+    string rid = 1;
+    string cid = 2;
+};
+
+message declareQueueRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+    bool exclusive = 4;
+    bool durable = 5;
+    bool auto_delete = 6;
+    map<string, string> args = 7;
+};
+
+
+message deleteQueueRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+};
+
+
+message queueBindRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    string queue_name = 4;
+    string binding_key = 5;
+};
+
+message queueUnBindRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    string queue_name = 4;
+};
+
+message basicPublishRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string exchange_name = 3;
+    string body = 4;
+    BasicProperties properties = 5;
+};
+
+message basicAckRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string queue_name = 3;
+    string message_id = 4;
+};
+
+message basicConsumeRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string consumer_tag = 3;
+    string queue_name = 4;
+    bool auto_ack = 5;
+};
+
+message basicCancelRequest
+{
+    string rid = 1;
+    string cid = 2;
+    string consumer_tag = 3;
+    string queue_name = 4;
+};
+
+message basicConsumeResponse
+{
+    string cid = 1;
+    string consumer_tag = 2;
+    string body = 3;
+    BasicProperties properties = 4;
+};
+
+message basicCommonResponse
+{
+    string rid = 1;
+    string cid = 2;
+    bool ok = 3;
+}

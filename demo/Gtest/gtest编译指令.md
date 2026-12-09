@@ -1,0 +1,1 @@
+g++ test3.cpp -o test3 -lgtest_main -lgtest -pthread
