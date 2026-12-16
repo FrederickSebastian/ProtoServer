@@ -31,12 +31,13 @@ int main(void)
         bp.set_delivery_mode(frederick::DeliveryMode::DURABLE);
         bp.set_routing_key("music.classic");
         channel->BasicPublish("exchange1", &bp, "Hello");
+        // 测试无消费者时是否会积压消息
+        channel->BasicPublish("exchange2", &bp, "test2");
     }
 
     conn->CloseChannel(channel);
     return 0;
 }
-
 
 /*
 #include "connection.hpp"

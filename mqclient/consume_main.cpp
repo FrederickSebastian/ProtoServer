@@ -20,6 +20,8 @@ int main(void)
 
     google::protobuf::Map<std::string, std::string> tmp_map;
 
+    /*
+    # 首次的连通性与重复声明测试
     channel->DeclareExchange("exchange1", frederick::ExchangeType::TOPIC, true, false, tmp_map);
     //  2. 声明一个队列queue1
     channel->declareQueue("queue1", true, false, false, tmp_map);
@@ -29,6 +31,9 @@ int main(void)
     channel->QueueBind("exchange1", "queue1", "music.classic");
     //  5. 绑定queue2-exchange1，且binding_key设置为news.music.#
     channel->QueueBind("exchange1", "queue2", "music.pop");
+    */
+
+    channel->QueueBind("exchange1", "queue1", "music.classic");
 
     auto functor = std::bind(cb, channel, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
     channel->BasicSubscribe("consumer1", "queue1", false, functor);

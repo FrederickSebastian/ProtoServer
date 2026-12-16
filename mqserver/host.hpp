@@ -151,6 +151,16 @@ public:
         _msg_que_man->Clear();
         _msg_man->Clear();
     }
+
+    /*
+    // 测试接口: 是否有消息积压
+    int Get_Msg_Count(const std::string & qname)
+    {
+        auto ret{_msg_man->wait_ack_count(qname)};
+        _msg_man->getable_count(qname);  // 没有消费的消息
+        return ret;
+    }
+    */
 };
 
 #endif

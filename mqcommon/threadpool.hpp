@@ -12,6 +12,9 @@
 #include <utility>
 #include <vector>
 
+
+// 线程池没看懂
+
 using Functor = std::function<void()>;
 
 // 使用 C++17；销毁前，调用方必须保证没有其他线程继续访问线程池。

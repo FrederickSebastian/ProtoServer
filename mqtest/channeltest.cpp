@@ -297,6 +297,7 @@ TEST_F(ChannelTest, ClosingChannelRemovesItsConsumer)
 {
     DeclareQueue("queue");
     Subscribe("queue");
+    WaitForPublish();
     EXPECT_TRUE(consumers->Exists("consumer", "queue"));
 
     std::weak_ptr<Channel> closed = channel;
@@ -304,6 +305,31 @@ TEST_F(ChannelTest, ClosingChannelRemovesItsConsumer)
     channels.CloseChannel("channel");
     EXPECT_TRUE(closed.expired());
     EXPECT_FALSE(consumers->Exists("consumer", "queue"));
+}
+
+TEST_F(ChannelTest, SubscriptionDrainsMoreThanTwoBatchesWithoutAnotherPublish)
+{
+    constexpr int backlog_size = 97;
+    DeclareQueue("queue");
+    for (int index = 0; index < backlog_size; ++index)
+        ASSERT_TRUE(host->BasicPublish("queue", nullptr, std::to_string(index)));
+
+    Subscribe("queue", true);
+
+    int delivered = 0;
+    for (int batch = 0; batch < 4; ++batch)
+    {
+        WaitForPublish();
+        for (const auto &message : ReadResponses())
+        {
+            const auto delivery = std::dynamic_pointer_cast<basicConsumeResponse>(message);
+            ASSERT_NE(delivery, nullptr);
+            EXPECT_EQ(delivery->body(), std::to_string(delivered));
+            ++delivered;
+        }
+    }
+    EXPECT_EQ(delivered, backlog_size);
+    EXPECT_EQ(host->BasicConsume("queue"), nullptr);
 }
 
 TEST_F(ChannelTest, PublishesOnlyToMatchingQueueAndAutoAcknowledges)

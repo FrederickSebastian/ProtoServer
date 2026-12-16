@@ -14,6 +14,8 @@
 #include "../third/codec/proto/codec.h"
 #include "../third/codec/proto/dispatcher.h"
 
+#include <memory>
+
 using namespace frederick;
 using LogModule::LogLevel;
 
@@ -35,7 +37,7 @@ using basicCancelRequestPtr = std::shared_ptr<basicCancelRequest>;
 using basicConsumeResponsePtr = std::shared_ptr<basicConsumeResponse>;
 using basicCommonResponsePtr = std::shared_ptr<basicCommonResponse>;
 
-class Channel
+class Channel : public std::enable_shared_from_this<Channel>
 {
 private:
     std::string _id;
@@ -169,6 +171,8 @@ public:
                           std::placeholders::_2, std::placeholders::_3)};
         _consumer = _csm_manager->Create(request->consumer_tag(), request->queue_name(), request->auto_ack(), cb);
         basicResponse(true, request->rid(), request->cid());
+
+        scheduleConsumeBatch(request->queue_name());
     }
 
     void BasicUnsubscribe(const basicCancelRequestPtr & request)
@@ -176,6 +180,14 @@ public:
         _csm_manager->Remove(request->consumer_tag(), request->queue_name());
         basicResponse(true, request->rid(), request->cid());
     }
+
+    /*
+    int Get_msg_count(const std::string & qname)
+    {
+        auto ret = _host->Get_Msg_Count(qname);
+        return ret;
+    }
+    */
 
 private:
     void callback(const std::string tag, const BasicProperties * bp, const std::string & body)
@@ -194,21 +206,23 @@ private:
         _codec->send(_conn, response);
     }
 
-    void consume(const std::string & qname)
+    bool consume(const std::string & qname)
     {
-        fMessagePtr mp{_host->BasicConsume(qname)};
-        if (mp.get() == nullptr)
-        {
-            LOG(LogLevel::INFO) << "Consume task failed: No task in the queue: " << qname;
-            return ;
-        }
-
         Consumer::csm_ptr cp{_csm_manager->Get_Consumer(qname)};
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::INFO) << "Consume task failed: No consumer in the queue: " << qname;
-            return ;
+            return false;
         }
+
+        fMessagePtr mp{_host->BasicConsume(qname)};
+        if (mp.get() == nullptr)
+        {
+            LOG(LogLevel::INFO) << "Consume task failed: No task in the queue: " << qname;
+            return false;
+        }  // 修复: 先区消费者, 再取消息
+        // 防止消息停留在队列里
+
         cp->_cb(cp->_tag, mp->mutable_payload()->mutable_properties(), mp->payload().body());
 
         // 自动确认者不等待直接删除
@@ -216,6 +230,27 @@ private:
         {
             _host->BasicAck(qname, mp->payload().properties().id());
         }
+        return true;
+    }
+
+    void scheduleConsumeBatch(const std::string & qname)
+    {
+        _pool->push([channel = weak_from_this(), qname] {
+            if (auto active = channel.lock())
+                active->consumeBatch(qname);
+        });
+    }
+
+    void consumeBatch(const std::string & qname)
+    {
+        constexpr int batch_size = 32;
+        for (int count = 0; count < batch_size; ++count)
+        {
+            if (!consume(qname))
+                return;
+        }
+        // 满一批后把下一批排到线程池队尾，让其他已排队的任务先执行。
+        scheduleConsumeBatch(qname);
     }
 
     void basicResponse(bool ok, const std::string & rid, const std::string & cid)

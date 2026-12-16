@@ -309,6 +309,9 @@ public:
         request.set_consumer_tag(c_tag);
         request.set_auto_ack(auto_ack);
 
+        auto consumer = std::make_shared<Consumer>(c_tag, qname, auto_ack, cb);
+        // 提前注册回调函数, 如果订阅失败, 下面会自动释放
+
         _codec->send(_conn, request);
         basicCommonResponsePtr response{waitResponse(rid)};
         if (response->ok() == false)
@@ -317,7 +320,6 @@ public:
             return false;
         }
 
-        auto consumer = std::make_shared<Consumer>(c_tag, qname, auto_ack, cb);
         std::unique_lock<std::mutex> lock(_mutex);
         _consumer = std::move(consumer);
         return true;
