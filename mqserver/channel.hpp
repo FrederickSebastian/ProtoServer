@@ -168,9 +168,13 @@ class Channel : public std::enable_shared_from_this<Channel>
             return basicResponse(false, request->rid(), request->cid());
         }
 
+        auto qname{request->queue_name()};
         auto cb{std::bind(&Channel::callback, this, std::placeholders::_1,
                           std::placeholders::_2, std::placeholders::_3)};
         _consumer = _csm_manager->Create(request->consumer_tag(), request->queue_name(), request->auto_ack(), cb);
+        // lambda写法
+        //[this, qname](const std::string, const frederick::BasicProperties*, const std::string){ this->consume(qname); }
+
         basicResponse(true, request->rid(), request->cid());
 
         scheduleConsumeBatch(request->queue_name());

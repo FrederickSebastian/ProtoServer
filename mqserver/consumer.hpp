@@ -48,7 +48,7 @@ public:
 
     ConsumerQueue(const std::string & qname) : _qname(qname)
     {
-        
+        _rr_seq = 0;  // 修复初始化 
     }
     ~ConsumerQueue() = default;
 
