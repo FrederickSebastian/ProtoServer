@@ -39,10 +39,10 @@ using basicCommonResponsePtr = std::shared_ptr<basicCommonResponse>;
 
 class Channel : public std::enable_shared_from_this<Channel>
 {
-private:
+  private:
     std::string _id;
     VirtualHost::vir_host_ptr _host;
-    Consumer::csm_ptr _consumer;  // 这个消费者是干什么的没看懂
+    Consumer::csm_ptr _consumer; // 这个消费者是干什么的没看懂
     ConsumerManager::csm_man _csm_manager;
 
     // network part
@@ -51,17 +51,17 @@ private:
 
     ThreadPool::thr_pol_ptr _pool;
 
-public:
+  public:
     using _chn_ptr = std::shared_ptr<Channel>;
 
-    Channel(const std::string & id, 
-            const VirtualHost::vir_host_ptr & host,
-            const ConsumerManager::csm_man & consumer_manager,
-            const ProtobufCodecPtr & codec,
-            const muduo::net::TcpConnectionPtr & conn,
-            const ThreadPool::thr_pol_ptr & pool) : 
-        _id(id), _host(host), _csm_manager(consumer_manager),
-        _conn(conn), _codec(codec), _pool(pool)
+    Channel(const std::string& id,
+            const VirtualHost::vir_host_ptr& host,
+            const ConsumerManager::csm_man& consumer_manager,
+            const ProtobufCodecPtr& codec,
+            const muduo::net::TcpConnectionPtr& conn,
+            const ThreadPool::thr_pol_ptr& pool)
+        : _id(id), _host(host), _csm_manager(consumer_manager),
+          _conn(conn), _codec(codec), _pool(pool)
     {
         LOG(LogLevel::INFO) << "New Channal created.";
     }
@@ -73,24 +73,24 @@ public:
         }
     }
 
-    void DeclareExchange(const declareExchangeRequestPtr & request)
+    void DeclareExchange(const declareExchangeRequestPtr& request)
     {
-        bool ret{_host->DeclareExchange(request->exchange_name(), request->exchange_type(), request->durable(), 
-                               request->auto_delete(), request->args())};
+        bool ret{_host->DeclareExchange(request->exchange_name(), request->exchange_type(), request->durable(),
+                                        request->auto_delete(), request->args())};
 
         basicResponse(ret, request->rid(), request->cid());
     }
 
-    void DeleteExchange(const deleteExchangeRequestPtr & request)
+    void DeleteExchange(const deleteExchangeRequestPtr& request)
     {
         _host->DeleteExchange(request->exchange_name());
         basicResponse(true, request->rid(), request->cid());
     }
 
-    void DeclareQueue(const declareQueueRequestPtr & request)
+    void DeclareQueue(const declareQueueRequestPtr& request)
     {
         bool ret{_host->DeclaerQueue(request->queue_name(), request->durable(),
-                                     request->exclusive(), request->auto_delete(), 
+                                     request->exclusive(), request->auto_delete(),
                                      request->args())};
         if (ret == false)
         {
@@ -100,36 +100,36 @@ public:
         basicResponse(true, request->rid(), request->cid());
     }
 
-    void DeleteQueue(const deleteQueueRequestPtr & request)
+    void DeleteQueue(const deleteQueueRequestPtr& request)
     {
         _host->DeleteQueue(request->queue_name());
         _csm_manager->DestoryQueueConsumer(request->queue_name());
         basicResponse(true, request->rid(), request->cid());
     }
 
-    void QueueBind(const queueBindRequestPtr & request)
+    void QueueBind(const queueBindRequestPtr& request)
     {
-        bool ret{_host->Bind(request->exchange_name(), 
+        bool ret{_host->Bind(request->exchange_name(),
                              request->queue_name(), request->binding_key())};
         return basicResponse(ret, request->rid(), request->cid());
     }
 
-    void QueueUnbind(const queueUnBindRequestPtr & request)
+    void QueueUnbind(const queueUnBindRequestPtr& request)
     {
         _host->UnBind(request->exchange_name(), request->queue_name());
         basicResponse(true, request->rid(), request->cid());
     }
 
-    void BasicPublish(const basicPublishRequestPtr & request)
+    void BasicPublish(const basicPublishRequestPtr& request)
     {
         auto ep{_host->SelectExchange(request->exchange_name())};
         if (ep.get() == nullptr)
         {
             basicResponse(false, request->rid(), request->cid());
-            return ;
+            return;
         }
 
-        BasicProperties * bp{};
+        BasicProperties* bp{};
         std::string routing_key{};
         auto bindmap{_host->ExchangeBindings(request->exchange_name())};
         if (request->has_properties())
@@ -138,28 +138,29 @@ public:
             routing_key = bp->routing_key();
         }
 
-        for (auto & x : bindmap)
+        for (auto& x : bindmap)
         {
             if (Router::route(ep->_type, routing_key, x.second->_binding_key))
             // 判断是否路由
             {
                 _host->BasicPublish(x.first, bp, request->body());
-                // 向指定队列发布消息
-                auto task{std::bind(&Channel::consume, this, x.first)};
-                _pool->push(task);
+                _pool->push([channel = weak_from_this(), qname = x.first]
+                            {
+                    if (auto active = channel.lock())
+                        active->consume(qname); });
             }
         }
         basicResponse(true, request->rid(), request->cid());
     }
 
-    void BasicAck(const basicAckRequestPtr & request)
+    void BasicAck(const basicAckRequestPtr& request)
     {
         _host->BasicAck(request->queue_name(), request->message_id());
         basicResponse(true, request->rid(), request->cid());
     }
 
     // 订阅队列消息
-    void BasicSubscribe(const basicConsumeRequestPtr & request)
+    void BasicSubscribe(const basicConsumeRequestPtr& request)
     {
         bool ret{_host->ExistQueue(request->queue_name())};
         if (ret == false)
@@ -167,7 +168,7 @@ public:
             return basicResponse(false, request->rid(), request->cid());
         }
 
-        auto cb{std::bind(&Channel::callback, this, std::placeholders::_1, 
+        auto cb{std::bind(&Channel::callback, this, std::placeholders::_1,
                           std::placeholders::_2, std::placeholders::_3)};
         _consumer = _csm_manager->Create(request->consumer_tag(), request->queue_name(), request->auto_ack(), cb);
         basicResponse(true, request->rid(), request->cid());
@@ -175,7 +176,7 @@ public:
         scheduleConsumeBatch(request->queue_name());
     }
 
-    void BasicUnsubscribe(const basicCancelRequestPtr & request)
+    void BasicUnsubscribe(const basicCancelRequestPtr& request)
     {
         _csm_manager->Remove(request->consumer_tag(), request->queue_name());
         basicResponse(true, request->rid(), request->cid());
@@ -189,8 +190,8 @@ public:
     }
     */
 
-private:
-    void callback(const std::string tag, const BasicProperties * bp, const std::string & body)
+  private:
+    void callback(const std::string tag, const BasicProperties* bp, const std::string& body)
     {
         basicConsumeResponse response;
         response.set_cid(_id);
@@ -206,7 +207,7 @@ private:
         _codec->send(_conn, response);
     }
 
-    bool consume(const std::string & qname)
+    bool consume(const std::string& qname)
     {
         Consumer::csm_ptr cp{_csm_manager->Get_Consumer(qname)};
         if (cp.get() == nullptr)
@@ -220,7 +221,7 @@ private:
         {
             LOG(LogLevel::INFO) << "Consume task failed: No task in the queue: " << qname;
             return false;
-        }  // 修复: 先区消费者, 再取消息
+        } // 修复: 先区消费者, 再取消息
         // 防止消息停留在队列里
 
         cp->_cb(cp->_tag, mp->mutable_payload()->mutable_properties(), mp->payload().body());
@@ -233,15 +234,17 @@ private:
         return true;
     }
 
-    void scheduleConsumeBatch(const std::string & qname)
+    void scheduleConsumeBatch(const std::string& qname)
     {
-        _pool->push([channel = weak_from_this(), qname] {
+        _pool->push([channel = weak_from_this(), qname]
+                    {
             if (auto active = channel.lock())
-                active->consumeBatch(qname);
-        });
+                active->consumeBatch(qname); });
+        // - 捕获 weak_ptr 时，排队期间任务不延长信道的寿命，执行期间才用 lock() 临时取得所有权。
+        // 如果信道已销毁，任务就跳过。如果还活着，就保证这一批执行期间对象有效。
     }
 
-    void consumeBatch(const std::string & qname)
+    void consumeBatch(const std::string& qname)
     {
         constexpr int batch_size = 32;
         for (int count = 0; count < batch_size; ++count)
@@ -250,39 +253,38 @@ private:
                 return;
         }
         // 满一批后把下一批排到线程池队尾，让其他已排队的任务先执行。
-        scheduleConsumeBatch(qname);
+        scheduleConsumeBatch(qname); // 本质上是递归调用
     }
 
-    void basicResponse(bool ok, const std::string & rid, const std::string & cid)
-    // 这个函数是干什么的, 没看懂, 难道仅仅给客户端发一条确认消息吗
+    void basicResponse(bool ok, const std::string& rid, const std::string& cid)
     {
         basicCommonResponse response;
         response.set_rid(rid);
         response.set_cid(cid);
         response.set_ok(ok);
         _codec->send(_conn, response);
-        return ;
+        return;
     }
 };
 
 class ChannelManager
 {
-private:
+  private:
     std::mutex _mutex;
     std::unordered_map<std::string, Channel::_chn_ptr> _channels;
 
-public:
+  public:
     using chan_man_ptr = std::shared_ptr<ChannelManager>;
 
     ChannelManager() = default;
     ~ChannelManager() = default;
 
-    bool OpenChannel(const std::string &id,
-                     const VirtualHost::vir_host_ptr &host,
-                     const ConsumerManager::csm_man &cmp,
-                     const ProtobufCodecPtr &codec,
-                     const muduo::net::TcpConnectionPtr &conn,
-                     const ThreadPool::thr_pol_ptr &pool)
+    bool OpenChannel(const std::string& id,
+                     const VirtualHost::vir_host_ptr& host,
+                     const ConsumerManager::csm_man& cmp,
+                     const ProtobufCodecPtr& codec,
+                     const muduo::net::TcpConnectionPtr& conn,
+                     const ThreadPool::thr_pol_ptr& pool)
     {
         std::unique_lock<std::mutex> lock(_mutex);
         auto it = _channels.find(id);
@@ -296,13 +298,13 @@ public:
         return true;
     }
 
-    void CloseChannel(const std::string &id)
+    void CloseChannel(const std::string& id)
     {
         std::unique_lock<std::mutex> lock(_mutex);
         _channels.erase(id);
     }
 
-    Channel::_chn_ptr GetChannel(const std::string &id)
+    Channel::_chn_ptr GetChannel(const std::string& id)
     {
         std::unique_lock<std::mutex> lock(_mutex);
         auto it = _channels.find(id);

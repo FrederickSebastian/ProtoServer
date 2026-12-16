@@ -143,7 +143,7 @@ public:
 
     void InitConsumerQueue(const std::string & qname)
     {
-        std::unique_lock<std::mutex> (_mutex);
+        std::unique_lock<std::mutex> lock(_mutex);
         auto it{get_it(qname)};
         if (it != _consumer_map.end())
             return ;
@@ -153,7 +153,7 @@ public:
 
     void DestoryQueueConsumer(const std::string & qname)
     {
-        std::unique_lock<std::mutex>(_mutex);
+        std::unique_lock<std::mutex> lock(_mutex);
         auto it{get_it(qname)};
         if (it == _consumer_map.end())
             return ;
@@ -164,7 +164,7 @@ public:
     {
         ConsumerQueue::csm_que temp;
         {
-            std::unique_lock<std::mutex>(_mutex);
+            std::unique_lock<std::mutex> lock(_mutex);
             auto it{get_it(qname)};
             if (it == _consumer_map.end())
                 return Consumer::csm_ptr();
@@ -177,7 +177,7 @@ public:
     {
         ConsumerQueue::csm_que temp;
         {
-            std::unique_lock<std::mutex>(_mutex);
+            std::unique_lock<std::mutex> lock(_mutex);
             auto it{get_it(qname)};
             if (it == _consumer_map.end())
                 return ;
@@ -190,7 +190,7 @@ public:
     {
         ConsumerQueue::csm_que temp;
         {
-            std::unique_lock<std::mutex>(_mutex);
+            std::unique_lock<std::mutex> lock(_mutex);
             auto it{get_it(qname)};
             if (it == _consumer_map.end())
                 return Consumer::csm_ptr();
@@ -203,7 +203,7 @@ public:
     {
         ConsumerQueue::csm_que temp;
         {
-            std::unique_lock<std::mutex>(_mutex);
+            std::unique_lock<std::mutex> lock(_mutex);
             auto it{get_it(qname)};
             if (it == _consumer_map.end())
                 return false;
@@ -216,7 +216,7 @@ public:
     {
         ConsumerQueue::csm_que temp;
         {
-            std::unique_lock<std::mutex>(_mutex);
+            std::unique_lock<std::mutex> lock(_mutex);
             auto it{get_it(qname)};
             if (it == _consumer_map.end())
                 return false;
@@ -227,7 +227,7 @@ public:
 
     void Clear(void)
     {
-        std::unique_lock<std::mutex>(_mutex);
+        std::unique_lock<std::mutex> lock(_mutex);
         _consumer_map.clear();
     }
 };
