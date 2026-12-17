@@ -124,6 +124,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Declare Exchange.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return ;
         }
         cp->DeclareExchange(message);
@@ -141,6 +147,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Delete Exchange.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->DeleteExchange(message);
@@ -160,6 +172,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Declare queue.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->DeclareQueue(message);
@@ -177,6 +195,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Delete Queue.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->DeleteQueue(message);
@@ -196,6 +220,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when bind queue.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->QueueBind(message);
@@ -215,6 +245,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Unbind Queue.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->QueueUnbind(message);
@@ -234,6 +270,11 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Publish Message.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
             return;
         }
         cp->BasicPublish(message);
@@ -253,6 +294,11 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Acknowledge Message.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
             return;
         }
         cp->BasicAck(message);
@@ -272,6 +318,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Subscribe.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->BasicSubscribe(message);
@@ -291,6 +343,12 @@ class Server
         if (cp.get() == nullptr)
         {
             LOG(LogLevel::ERROR) << "Can not found channel when Unsubscribe.";
+            basicCommonResponse response;
+            response.set_rid(message->rid());
+            response.set_cid(message->cid());
+            response.set_ok(false);
+            _codec->send(conn, response);
+
             return;
         }
         cp->BasicUnsubscribe(message);

@@ -95,6 +95,7 @@ class Channel : public std::enable_shared_from_this<Channel>
         if (ret == false)
         {
             basicResponse(false, request->rid(), request->cid());
+            return ;  // 修复两次回复
         }
         _csm_manager->InitConsumerQueue(request->queue_name());
         basicResponse(true, request->rid(), request->cid());
@@ -149,6 +150,12 @@ class Channel : public std::enable_shared_from_this<Channel>
                     if (auto active = channel.lock())
                         active->consume(qname); });
             }
+            else
+            {
+                LOG(LogModule::LogLevel::INFO) << "Message: " << request->body() << "\n route failed.";
+                basicResponse(false, request->rid(), request->cid());
+                return ;
+            }
         }
         basicResponse(true, request->rid(), request->cid());
     }
@@ -165,7 +172,8 @@ class Channel : public std::enable_shared_from_this<Channel>
         bool ret{_host->ExistQueue(request->queue_name())};
         if (ret == false)
         {
-            return basicResponse(false, request->rid(), request->cid());
+            basicResponse(false, request->rid(), request->cid());
+            return ;
         }
 
         auto qname{request->queue_name()};
@@ -174,7 +182,7 @@ class Channel : public std::enable_shared_from_this<Channel>
         _consumer = _csm_manager->Create(request->consumer_tag(), request->queue_name(), request->auto_ack(), cb);
         // lambda写法
         //[this, qname](const std::string, const frederick::BasicProperties*, const std::string){ this->consume(qname); }
-
+        // consumer的裸指针没有解决
         basicResponse(true, request->rid(), request->cid());
 
         scheduleConsumeBatch(request->queue_name());
