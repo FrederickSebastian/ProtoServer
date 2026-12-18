@@ -109,7 +109,7 @@ public:
             _client.reset();
             if (conn)
                 conn->forceClose();
-            closed.countDown();
+            closed.countDown();  // 这里的关闭行为没有看懂
         });
         closed.wait();
     }

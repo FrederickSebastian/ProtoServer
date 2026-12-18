@@ -31,7 +31,7 @@ private:
     std::mutex _mutex;
     std::condition_variable _cv;
     std::unordered_map<std::string, basicCommonResponsePtr> _resp_map;
-    // 没有看懂这个map是干什么的
+    
 private:
     Consumer::consumer_ptr getConsumer()
     {
@@ -54,12 +54,20 @@ private:
     basicCommonResponsePtr waitResponse(const std::string & rid)
     {
         std::unique_lock<std::mutex> lock(_mutex);
-        _cv.wait(lock, [rid, this](){
-            return _resp_map.find(rid) != _resp_map.end();
-        });
-        auto resp{_resp_map[rid]};
-        _resp_map.erase(rid);
-        return resp;
+        const bool received = _cv.wait_for(lock, std::chrono::seconds(9), [&]
+                                           { return _resp_map.find(rid) != _resp_map.end(); });
+        if (!received)
+        {
+            auto it = _resp_map.find(rid);
+            auto response = std::move(it->second);
+            _resp_map.erase(it);
+            return nullptr;
+        }
+
+        auto it = _resp_map.find(rid);
+        auto response = std::move(it->second);
+        _resp_map.erase(it);
+        return response;  // 修复: 不再无限等待
     }
 
 public:
@@ -68,6 +76,10 @@ public:
     void add_basic_response(const basicCommonResponsePtr & response)
     {
         std::unique_lock<std::mutex> lock(_mutex);
+        if (_resp_map.find(response->rid()) == _resp_map.end())
+        {
+            return ;
+        }
         _resp_map.insert({response->rid(), response});
         _cv.notify_all();
     }
@@ -249,8 +261,20 @@ public:
             request.mutable_properties()->set_routing_key(bp->routing_key());
         }
 
+        _resp_map.insert({rid, nullptr});
         _codec->send(_conn, request);
-        waitResponse(rid);  // 与ack无关, 对方收到后发送commonResponse, 
+        auto ret{waitResponse(rid)};  // 与ack无关, 对方收到后发送commonResponse, 
+        if (ret == nullptr)
+        {
+            LOG(LogLevel::ERROR) << "Wait for response TIMEOUT. \nMessage: " << body << " .";
+            return ;
+        }
+        
+        if (ret->ok() == false)
+        {
+            LOG(LogLevel::INFO) << "Publish message failed. \nMessage: " << body << " .";
+            return ;
+        }
         return ;
     }
 
@@ -269,7 +293,20 @@ public:
         request.set_queue_name(consumer->_qname);
         request.set_message_id(msgid);
         _codec->send(_conn, request);
-        waitResponse(rid);
+        // server在何处接收这个request
+        auto ret{waitResponse(rid)};
+        if (ret == nullptr)
+        {
+            LOG(LogLevel::ERROR) << "Wait for response ACK TIMEOUT. \nMessage: ";
+            return;
+        }
+
+        if (ret->ok() == false)
+        {
+            LOG(LogLevel::INFO) << "ACK failed. \nMessage: ";
+            return;
+        }
+
         return;
     }
 
@@ -324,6 +361,7 @@ public:
         _consumer = std::move(consumer);
         return true;
     }
+
 };
 
 class ChannelManager
