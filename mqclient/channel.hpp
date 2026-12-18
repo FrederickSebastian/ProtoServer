@@ -3,6 +3,7 @@
 
 #include "../mqcommon/msg.pb.h"
 #include "../mqcommon/mq_proto.pb.h"
+#include <atomic>
 #include <google/protobuf/message.h>
 #include <muduo/net/Callbacks.h>
 #include <muduo/net/TcpConnection.h>
@@ -31,6 +32,8 @@ private:
     std::mutex _mutex;
     std::condition_variable _cv;
     std::unordered_map<std::string, basicCommonResponsePtr> _resp_map;
+    std::atomic<bool> _connect_status = false;
+    // true为已连接
     
 private:
     Consumer::consumer_ptr getConsumer()
@@ -56,7 +59,7 @@ private:
         std::unique_lock<std::mutex> lock(_mutex);
         const bool received = _cv.wait_for(lock, std::chrono::seconds(9), [&]
                                            { return _resp_map.find(rid) != _resp_map.end(); });
-        if (!received)
+        if (!received || _connect_status == false)
         {
             auto it = _resp_map.find(rid);
             auto response = std::move(it->second);
@@ -362,6 +365,18 @@ public:
         return true;
     }
 
+    void CvNotifyAll(void)
+    {
+        _cv.notify_all();
+        return ;
+    }
+
+    void SetConnectStatus(bool status)
+    {
+        std::unique_lock<std::mutex> lock(_mutex);
+        _connect_status = status;
+        return ;
+    }
 };
 
 class ChannelManager
@@ -369,6 +384,8 @@ class ChannelManager
 private:
     std::mutex _mutex;
     std::unordered_map<std::string, Channel::channel_ptr> _channels;
+    std::atomic<bool> _connect_status = false;  
+    // true为已连接, false为未连接
 
 public:
     using cha_man_ptr = std::shared_ptr<ChannelManager>;
@@ -377,6 +394,8 @@ public:
                         const ProtobufCodecPtr& codec)
     {
         std::unique_lock<std::mutex> lock(_mutex);
+        if (_connect_status == false)
+            return nullptr;
         auto channel = std::make_shared<Channel>(conn, codec);
         _channels.insert(std::make_pair(channel->cid(), channel));
         return channel;
@@ -395,6 +414,32 @@ public:
             return Channel::channel_ptr();
         }
         return it->second;
+    }
+
+    void NotifyAllDisconnected(void)
+    {
+        {
+            std::unique_lock<std::mutex> lock(_mutex);
+            _connect_status = false;
+        }
+        for (auto & x : _channels)
+            x.second->CvNotifyAll();
+    }
+
+    void SetConnectStatus(bool status)
+    {
+        std::unique_lock<std::mutex> lock(_mutex);
+        _connect_status = status;
+        for (auto x : _channels)
+            x.second->SetConnectStatus(_connect_status);
+
+        return ;
+    }
+
+    bool GetConnectionStatus(void)
+    {
+        std::unique_lock<std::mutex> lock(_mutex);
+        return _connect_status;
     }
 };
 

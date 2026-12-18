@@ -59,7 +59,18 @@ private:
     void onConnection(const muduo::net::TcpConnectionPtr& conn)
     {
         if (conn->connected())
+        {
+            _channel_manager->SetConnectStatus(true);
             _latch.countDown();
+        }
+        // 连接断开时，给所属信道设置断连状态并 notify_all()，
+        // 把该状态也加入等待谓词, 这样已经知道连接断开时，可以立即返回失败。
+        // 首次连接的 _latch.wait() 是另一个等待点，
+        // 也需要自己的连接超时。连接回调与建连等待
+        else
+        {
+            _channel_manager->SetConnectStatus(false);
+        }
     }
 
 public:
@@ -118,7 +129,10 @@ public:
     {
         auto conn = _client->connection();
         if (!conn || !conn->connected())
+        {
+            _channel_manager->SetConnectStatus(false);
             return nullptr;
+        }
 
         auto channel = _channel_manager->Create(conn, _codec);
         if (channel->OpenChannel())
